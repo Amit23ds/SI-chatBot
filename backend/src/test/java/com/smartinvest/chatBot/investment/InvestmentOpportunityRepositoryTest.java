@@ -1,6 +1,7 @@
 
 package com.smartinvest.chatBot.investment;
-
+import com.smartinvest.chatBot.config.PostgresTestConfiguration;
+import org.springframework.context.annotation.Import;
 import com.smartinvest.chatBot.investment.dto.InvestmentOpportunityDto;
 import com.smartinvest.chatBot.investment.entity.InvestmentOpportunity;
 import com.smartinvest.chatBot.investment.repository.InvestmentOpportunityRepository;
@@ -14,6 +15,7 @@ import java.math.BigDecimal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
+@Import(PostgresTestConfiguration.class)
 class InvestmentOpportunityRepositoryTest {
 
     @Autowired
