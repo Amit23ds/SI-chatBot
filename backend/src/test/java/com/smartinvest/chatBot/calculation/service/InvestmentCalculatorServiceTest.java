@@ -157,7 +157,7 @@ class InvestmentCalculatorServiceTest {
 
         InvestmentOpportunityDto opportunity = mock(
                 InvestmentOpportunityDto.class);
-
+        when(opportunity.id()).thenReturn(id);
         when(opportunity.unitPrice())
                 .thenReturn(new BigDecimal(price));
 

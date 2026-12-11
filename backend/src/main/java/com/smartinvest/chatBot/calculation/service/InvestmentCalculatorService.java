@@ -25,16 +25,22 @@ public class InvestmentCalculatorService {
             String opportunityId,
             BigDecimal budget) {
 
-        if (budget == null || budget.signum() <= 0) {
-            throw new IllegalArgumentException(
-                    "Budget must be greater than zero");
-        }
+        validateBudget(budget);
 
         InvestmentOpportunityDto opportunity =
                 investmentService.getInvestmentById(opportunityId)
                         .orElseThrow(() ->
                                 new InvestmentNotFoundException(
                                         opportunityId));
+
+        return calculateForOpportunity(opportunity, budget);
+    }
+
+    AffordabilityResult calculateForOpportunity(
+            InvestmentOpportunityDto opportunity,
+            BigDecimal budget) {
+
+        validateBudget(budget);
 
         BigDecimal affordableUnits =
                 budget.divideToIntegralValue(
@@ -58,7 +64,7 @@ public class InvestmentCalculatorService {
                 affordableUnits.compareTo(availableUnits) > 0;
 
         return new AffordabilityResult(
-                opportunityId,
+                opportunity.id(),
                 budget,
                 opportunity.unitPrice(),
                 opportunity.unitsLeft(),
@@ -67,5 +73,13 @@ public class InvestmentCalculatorService {
                 remainingBudget,
                 limitedByAvailability
         );
+    }
+
+    private void validateBudget(BigDecimal budget) {
+
+        if (budget == null || budget.signum() <= 0) {
+            throw new IllegalArgumentException(
+                    "Budget must be greater than zero");
+        }
     }
 }
