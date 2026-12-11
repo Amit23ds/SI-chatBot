@@ -1,13 +1,13 @@
 
 package com.smartinvest.chatBot.investment.controller;
 
+import com.smartinvest.chatBot.common.exception.InvestmentNotFoundException;
 import com.smartinvest.chatBot.investment.dto.InvestmentOpportunityDto;
 import com.smartinvest.chatBot.investment.service.InvestmentOpportunityService;
 
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -53,12 +53,12 @@ public class InvestmentOpportunityController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<InvestmentOpportunityDto> getInvestmentById(
+    public InvestmentOpportunityDto getInvestmentById(
             @PathVariable String id) {
 
-        return ResponseEntity.of(
-                service.getInvestmentById(id)
-        );
+        return service.getInvestmentById(id)
+                .orElseThrow(
+                    () -> new InvestmentNotFoundException(id)
+                );
     }
 }
-
