@@ -1,109 +1,197 @@
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 
-import {
-  healthApi,
-  investmentApi,
-} from '@/api/client'
+import ChatInput from '@/components/ChatInput.vue'
+import ChatMessage from '@/components/ChatMessage.vue'
 
-import type {
-  InvestmentOpportunity,
-} from '@/types'
+import { useChat } from '@/composables/useChat'
 
-const backendStatus = ref('Not checked')
+const {
+  messages,
+  loading,
+  error,
+  sendMessage,
+} = useChat()
 
-const investments = ref<InvestmentOpportunity[]>([])
+const draft = ref('')
 
-const loading = ref(false)
+const chatArea = ref<HTMLElement | null>(null)
 
-const error = ref('')
+const suggestions = [
+  {
+    icon: '◈',
+    title: 'Explore opportunities',
+    description: 'Discover available investments',
+    prompt: 'What investment opportunities are available?',
+  },
+  {
+    icon: '⇄',
+    title: 'Compare investments',
+    description: 'Understand risks and trade-offs',
+    prompt: 'Compare OPP-101 and OPP-102, including their exit conditions.',
+  },
+  {
+    icon: '⊞',
+    title: 'Check affordability',
+    description: 'Explore what your budget allows',
+    prompt: 'I have a budget of 100000. How many units of OPP-101 can I afford?',
+  },
+  {
+    icon: '◎',
+    title: 'Understand risks',
+    description: 'Learn about liquidity and capital loss',
+    prompt: 'What are the risks and exit conditions of OPP-103?',
+  },
+]
 
-async function checkBackend() {
-  loading.value = true
-  error.value = ''
+async function submit(message = draft.value) {
+  if (loading.value || !message.trim()) {
+    return
+  }
 
-  try {
-    const health = await healthApi.check()
+  const text = message.trim()
 
-    backendStatus.value =
-      health.status === 'UP'
-        ? 'Connected'
-        : 'Unhealthy'
+  draft.value = ''
 
-    investments.value = await investmentApi.list()
-  } catch (exception) {
-    backendStatus.value = 'Disconnected'
-    investments.value = []
+  const success = await sendMessage(text)
 
-    error.value =
-      exception instanceof Error
-        ? exception.message
-        : 'An unexpected error occurred.'
-  } finally {
-    loading.value = false
+  if (!success && !draft.value) {
+    draft.value = text
   }
 }
+
+watch(
+  [() => messages.value.length, loading],
+  async () => {
+    await nextTick()
+
+    if (chatArea.value) {
+      chatArea.value.scrollTop =
+        chatArea.value.scrollHeight
+    }
+  },
+)
 </script>
 
 <template>
-  <main class="welcome">
-    <div class="brand">SMARTINVEST</div>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand-group">
+        <div
+          class="brand-icon"
+          aria-hidden="true"
+        >
+          ✦
+        </div>
 
-    <h1>Compass AI</h1>
+        <div>
+          <h1>SmartInvest Compass</h1>
+          <p>AI investment decision assistant</p>
+        </div>
+      </div>
 
-    <p>Your intelligent investment decision assistant.</p>
+      <span class="demo-label">
+        Fictional data
+      </span>
+    </header>
 
-    <div class="connection">
-      Backend status:
-      <strong>{{ backendStatus }}</strong>
-    </div>
-
-    <button
-      :disabled="loading"
-      @click="checkBackend"
+    <main
+      ref="chatArea"
+      class="chat-area"
     >
-      {{ loading ? 'Connecting...' : 'Connect to backend' }}
-    </button>
-
-    <p v-if="error" style="color: #fca5a5">
-      {{ error }}
-    </p>
-
-    <section v-if="investments.length">
-      <h2>Available investment opportunities</h2>
-
-      <article
-        v-for="investment in investments"
-        :key="investment.id"
-        class="connection"
+      <div
+        v-if="messages.length === 0"
+        class="welcome-screen"
       >
-        <strong>{{ investment.name }}</strong>
+        <div
+          class="welcome-icon"
+          aria-hidden="true"
+        >
+          ✦
+        </div>
 
-        <p>{{ investment.id }}</p>
+        <span class="eyebrow">
+          YOUR INVESTMENT COMPANION
+        </span>
 
-        <p>
-          Unit price:
-          {{ investment.unitPrice.toLocaleString('en-IN') }}
+        <h2>Invest with clarity.</h2>
+
+        <p class="welcome-description">
+          Understand investment opportunities,
+          compare risks and explore your options
+          before making a decision.
         </p>
 
-        <p>Stated risk: {{ investment.risk }}</p>
+        <div class="suggestion-grid">
+          <button
+            v-for="suggestion in suggestions"
+            :key="suggestion.title"
+            class="suggestion-card"
+            :disabled="loading"
+            @click="submit(suggestion.prompt)"
+          >
+            <span class="suggestion-icon">
+              {{ suggestion.icon }}
+            </span>
 
-        <p>
-          Expected returns:
-          {{ investment.expectedReturnPercent }}%
-        </p>
+            <strong>{{ suggestion.title }}</strong>
 
-        <p>
-          Lock-in: {{ investment.lockInMonths }} months
-        </p>
+            <span>
+              {{ suggestion.description }}
+            </span>
+          </button>
+        </div>
+      </div>
 
-        <p>{{ investment.exit }}</p>
-      </article>
-    </section>
+      <section
+        v-else
+        class="message-list"
+        role="log"
+        aria-label="Conversation"
+        aria-live="polite"
+      >
+        <ChatMessage
+          v-for="message in messages"
+          :key="message.id"
+          :message="message"
+        />
 
-    <footer>
+        <div
+          v-if="loading"
+          class="typing-indicator"
+          role="status"
+        >
+          <span class="typing-dot"></span>
+          <span class="typing-dot"></span>
+          <span class="typing-dot"></span>
 
-    </footer>
-  </main>
+          <span class="typing-label">
+            Compass AI is working...
+          </span>
+        </div>
+      </section>
+    </main>
+
+    <div class="composer-container">
+      <div
+        v-if="error"
+        class="error-banner"
+        role="alert"
+      >
+        {{ error }}
+        Your request may not have completed.
+      </div>
+
+      <ChatInput
+        v-model="draft"
+        :loading="loading"
+        @send="submit()"
+      />
+
+      <footer class="financial-disclaimer">
+          Assessment purpose only. Fictional investment data. Returns are not guaranteed and capital may be lost. Currency and return period are unspecified.
+      </footer>
+    </div>
+  </div>
 </template>
