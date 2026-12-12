@@ -1,6 +1,7 @@
 
 <script setup lang="ts">
 import {
+  computed,
   nextTick,
   onMounted,
   ref,
@@ -10,6 +11,7 @@ import {
 import ChatInput from '@/components/ChatInput.vue'
 import ChatMessage from '@/components/ChatMessage.vue'
 import ChatSidebar from '@/components/ChatSidebar.vue'
+import PreferencePanel from '@/components/PreferencePanel.vue'
 
 import { useChat } from '@/composables/useChat'
 
@@ -30,6 +32,11 @@ const {
 
 const draft = ref('')
 const sidebarOpen = ref(false)
+const preferencesOpen = ref(false)
+
+const interactionBusy = computed(
+  () => busy.value || preferencesOpen.value,
+)
 
 const chatArea = ref<HTMLElement | null>(null)
 
@@ -64,8 +71,21 @@ onMounted(() => {
   void initialize()
 })
 
+function openPreferences() {
+  if (busy.value || !conversationId.value) return
+
+  preferencesOpen.value = true
+  sidebarOpen.value = false
+}
+
+function closePreferences() {
+  preferencesOpen.value = false
+}
+
 async function submit(message = draft.value) {
-  if (busy.value || !message.trim()) return
+  if (interactionBusy.value || !message.trim()) {
+    return
+  }
 
   const text = message.trim()
 
@@ -79,6 +99,8 @@ async function submit(message = draft.value) {
 }
 
 async function handleNewChat() {
+  if (interactionBusy.value) return
+
   if (await createConversation()) {
     draft.value = ''
     sidebarOpen.value = false
@@ -86,6 +108,8 @@ async function handleNewChat() {
 }
 
 async function handleSelect(id: string) {
+  if (interactionBusy.value) return
+
   if (id === conversationId.value) {
     sidebarOpen.value = false
     return
@@ -98,7 +122,7 @@ async function handleSelect(id: string) {
 }
 
 async function handleDelete(id: string) {
-  if (busy.value) return
+  if (interactionBusy.value) return
 
   const confirmed = window.confirm(
     'Delete this conversation and its saved preferences? This cannot be undone.',
@@ -121,13 +145,16 @@ watch(
     conversationId,
     () => messages.value.length,
     loading,
+    preferencesOpen,
   ],
   async () => {
     await nextTick()
 
     if (chatArea.value) {
       chatArea.value.scrollTop =
-        chatArea.value.scrollHeight
+        preferencesOpen.value
+          ? 0
+          : chatArea.value.scrollHeight
     }
   },
 )
@@ -150,7 +177,7 @@ watch(
       <ChatSidebar
         :conversations="conversations"
         :active-id="conversationId"
-        :busy="busy"
+        :busy="interactionBusy"
         @create="handleNewChat"
         @select="handleSelect"
         @remove="handleDelete"
@@ -166,6 +193,7 @@ watch(
             aria-label="Open conversations"
             aria-controls="conversation-navigation"
             :aria-expanded="sidebarOpen"
+            :disabled="preferencesOpen"
             @click="sidebarOpen = true"
           >
             ☰
@@ -184,17 +212,44 @@ watch(
           </div>
         </div>
 
-        <span class="demo-label">
-          Fictional data
-        </span>
+        <div class="header-actions">
+          <button
+            class="preferences-button"
+            type="button"
+            :disabled="
+              busy ||
+              preferencesOpen ||
+              !conversationId
+            "
+            :title="
+              conversationId
+                ? 'Edit investor preferences'
+                : 'Start a new chat to set preferences'
+            "
+            @click="openPreferences"
+          >
+            ⚙ Preferences
+          </button>
+
+          <span class="demo-label">
+            Fictional data
+          </span>
+        </div>
       </header>
 
       <main
         ref="chatArea"
         class="chat-area"
       >
+        <PreferencePanel
+          v-if="preferencesOpen && conversationId"
+          :key="conversationId"
+          :conversation-id="conversationId"
+          @close="closePreferences"
+        />
+
         <div
-          v-if="navigating"
+          v-else-if="navigating"
           class="history-loading"
           role="status"
         >
@@ -229,7 +284,7 @@ watch(
               v-for="suggestion in suggestions"
               :key="suggestion.title"
               class="suggestion-card"
-              :disabled="busy"
+              :disabled="interactionBusy"
               @click="submit(suggestion.prompt)"
             >
               <span class="suggestion-icon">
@@ -286,7 +341,7 @@ watch(
 
         <ChatInput
           v-model="draft"
-          :loading="busy"
+          :loading="interactionBusy"
           @send="submit()"
         />
 
@@ -325,6 +380,29 @@ watch(
   border-radius: 7px;
   background: var(--surface);
   color: var(--text);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.preferences-button {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.preferences-button:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--accent-dark);
 }
 
 .sidebar-backdrop {
@@ -374,6 +452,21 @@ watch(
   }
 
   .brand-icon {
+    display: none;
+  }
+
+  .header-actions {
+    gap: 6px;
+  }
+
+  .preferences-button {
+    padding: 7px 9px;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 520px) {
+  .header-actions .demo-label {
     display: none;
   }
 }
