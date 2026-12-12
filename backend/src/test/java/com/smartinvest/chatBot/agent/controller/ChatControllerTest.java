@@ -1,6 +1,8 @@
 
 package com.smartinvest.chatBot.agent.controller;
+import java.util.UUID;
 
+import com.smartinvest.chatBot.common.exception.ConversationNotFoundException;
 import com.smartinvest.chatBot.agent.dto.ChatResponse;
 import com.smartinvest.chatBot.agent.dto.ChatResponse.Status;
 import com.smartinvest.chatBot.agent.service.ChatService;
@@ -42,7 +44,7 @@ class ChatControllerTest {
     @Test
     void shouldReturnSuccessfulResponse() throws Exception {
 
-        when(chatService.chat("Tell me about OPP-101"))
+        when(chatService.chat(null,"Tell me about OPP-101"))
                 .thenReturn(new ChatResponse(
                         "Investment details",
                         Status.OK));
@@ -62,7 +64,7 @@ class ChatControllerTest {
     void shouldReturnBadRequestForBlockedInput()
             throws Exception {
 
-        when(chatService.chat(" "))
+        when(chatService.chat(null," "))
                 .thenReturn(new ChatResponse(
                         "Please enter a question.",
                         Status.BLOCKED));
@@ -81,7 +83,7 @@ class ChatControllerTest {
     void shouldReturn503WhenAiIsUnavailable()
             throws Exception {
 
-        when(chatService.chat("Hello"))
+        when(chatService.chat(null,"Hello"))
                 .thenReturn(new ChatResponse(
                         "Temporarily unavailable",
                         Status.UNAVAILABLE));
@@ -105,5 +107,52 @@ class ChatControllerTest {
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(chatService);
+    }
+    @Test
+    void shouldAcceptExistingConversationId() throws Exception {
+
+        UUID id = UUID.randomUUID();
+
+        when(chatService.chat(id, "Follow-up question"))
+                .thenReturn(new ChatResponse(
+                        "Follow-up answer",
+                        Status.OK,
+                        id));
+
+        mockMvc.perform(post("/api/v1/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                {
+                  "conversationId": "%s",
+                  "message": "Follow-up question"
+                }
+                """.formatted(id)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("OK"))
+                .andExpect(jsonPath("$.conversationId")
+                        .value(id.toString()));
+
+        verify(chatService).chat(id, "Follow-up question");
+    }
+
+    @Test
+    void shouldReturn404ForUnknownConversation() throws Exception {
+
+        UUID id = UUID.randomUUID();
+
+        when(chatService.chat(id, "Hello"))
+                .thenThrow(new ConversationNotFoundException(id));
+
+        mockMvc.perform(post("/api/v1/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                {
+                  "conversationId": "%s",
+                  "message": "Hello"
+                }
+                """.formatted(id)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code")
+                        .value("CONVERSATION_NOT_FOUND"));
     }
 }

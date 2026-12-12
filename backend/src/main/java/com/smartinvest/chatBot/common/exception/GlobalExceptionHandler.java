@@ -87,4 +87,22 @@ public class GlobalExceptionHandler
 
         return problem;
     }
+    @ExceptionHandler(ConversationNotFoundException.class)
+    public ProblemDetail handleConversationNotFound(
+            ConversationNotFoundException exception) {
+
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.NOT_FOUND,
+                exception.getMessage()
+        );
+
+        problem.setTitle("Conversation Not Found");
+
+        problem.setProperty(
+                "code",
+                "CONVERSATION_NOT_FOUND"
+        );
+
+        return problem;
+    }
 }

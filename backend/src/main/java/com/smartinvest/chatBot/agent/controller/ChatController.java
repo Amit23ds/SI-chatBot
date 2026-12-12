@@ -32,7 +32,10 @@ public class ChatController {
             @RequestBody ChatRequest request) {
 
         ChatResponse response =
-                chatService.chat(request.message());
+                chatService.chat(
+                        request.conversationId(),
+                        request.message()
+                );
 
         return switch (response.status()) {
 
