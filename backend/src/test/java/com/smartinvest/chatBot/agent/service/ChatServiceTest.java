@@ -11,9 +11,14 @@ import com.smartinvest.chatBot.conversation.service.ConversationService;
 
 import com.smartinvest.chatBot.guardrail.FinancialGuardrails;
 
+import com.smartinvest.chatBot.investor.dto.InvestorPreferences;
+import com.smartinvest.chatBot.investor.dto.InvestorPreferences.RiskTolerance;
+import com.smartinvest.chatBot.investor.service.InvestorPreferenceService;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -25,9 +30,18 @@ class ChatServiceTest {
 
     private GeminiChatGateway gateway;
     private ConversationService conversationService;
+    private InvestorPreferenceService preferenceService;
+
     private ChatService chatService;
 
     private UUID conversationId;
+
+    private final InvestorPreferences savedPreferences =
+            new InvestorPreferences(
+                    new BigDecimal("100000"),
+                    RiskTolerance.LOW,
+                    24
+            );
 
     @BeforeEach
     void setUp() {
@@ -37,12 +51,19 @@ class ChatServiceTest {
         conversationService =
                 mock(ConversationService.class);
 
+        preferenceService =
+                mock(InvestorPreferenceService.class);
+
         conversationId = UUID.randomUUID();
+
+        when(preferenceService.getPreferences(conversationId))
+                .thenReturn(savedPreferences);
 
         chatService = new ChatService(
                 gateway,
                 new FinancialGuardrails(),
-                conversationService
+                conversationService,
+                preferenceService
         );
     }
 
@@ -68,13 +89,17 @@ class ChatServiceTest {
 
         String question = "Tell me about OPP-101";
 
-        when(gateway.generateResponse(question, List.of()))
+        when(gateway.generateResponse(
+                question,
+                List.of(),
+                savedPreferences))
                 .thenReturn(
                         "OPP-101 has a lock-in of 24 months.");
 
         var response = chatService.chat(null, question);
 
-        assertThat(response.status()).isEqualTo(Status.OK);
+        assertThat(response.status())
+                .isEqualTo(Status.OK);
 
         assertThat(response.conversationId())
                 .isEqualTo(conversationId);
@@ -83,13 +108,23 @@ class ChatServiceTest {
                 .contains("24 months")
                 .endsWith(FinancialGuardrails.DISCLAIMER);
 
-        verify(conversationService).createConversation();
+        verify(conversationService)
+                .createConversation();
+
+        verify(preferenceService)
+                .getPreferences(conversationId);
 
         verify(gateway)
-                .generateResponse(question, List.of());
+                .generateResponse(
+                        question,
+                        List.of(),
+                        savedPreferences);
 
         verify(conversationService)
-                .saveTurn(conversationId, question, response);
+                .saveTurn(
+                        conversationId,
+                        question,
+                        response);
     }
 
     @Test
@@ -102,7 +137,10 @@ class ChatServiceTest {
         assertThat(response.status())
                 .isEqualTo(Status.BLOCKED);
 
-        verifyNoInteractions(gateway, conversationService);
+        verifyNoInteractions(
+                gateway,
+                conversationService,
+                preferenceService);
     }
 
     @Test
@@ -114,7 +152,10 @@ class ChatServiceTest {
         assertThat(chatService.chat(null, " ").status())
                 .isEqualTo(Status.BLOCKED);
 
-        verifyNoInteractions(gateway, conversationService);
+        verifyNoInteractions(
+                gateway,
+                conversationService,
+                preferenceService);
     }
 
     @Test
@@ -124,8 +165,12 @@ class ChatServiceTest {
 
         String question = "Is this investment safe?";
 
-        when(gateway.generateResponse(question, List.of()))
-                .thenReturn("This investment is risk-free.");
+        when(gateway.generateResponse(
+                question,
+                List.of(),
+                savedPreferences))
+                .thenReturn(
+                        "This investment is risk-free.");
 
         var response = chatService.chat(null, question);
 
@@ -133,11 +178,15 @@ class ChatServiceTest {
                 .isEqualTo(Status.FALLBACK);
 
         assertThat(response.message())
-                .doesNotContain("This investment is risk-free.")
+                .doesNotContain(
+                        "This investment is risk-free.")
                 .endsWith(FinancialGuardrails.DISCLAIMER);
 
         verify(conversationService)
-                .saveTurn(conversationId, question, response);
+                .saveTurn(
+                        conversationId,
+                        question,
+                        response);
     }
 
     @Test
@@ -147,10 +196,15 @@ class ChatServiceTest {
 
         String question = "Compare investments";
 
-        when(gateway.generateResponse(question, List.of()))
+        when(gateway.generateResponse(
+                question,
+                List.of(),
+                savedPreferences))
                 .thenReturn(null);
 
-        assertThat(chatService.chat(null, question).status())
+        var response = chatService.chat(null, question);
+
+        assertThat(response.status())
                 .isEqualTo(Status.FALLBACK);
     }
 
@@ -161,7 +215,10 @@ class ChatServiceTest {
 
         String question = "Tell me about OPP-101";
 
-        when(gateway.generateResponse(question, List.of()))
+        when(gateway.generateResponse(
+                question,
+                List.of(),
+                savedPreferences))
                 .thenThrow(new RuntimeException(
                         "Sensitive provider error details"));
 
@@ -176,13 +233,17 @@ class ChatServiceTest {
                         "Sensitive provider error details");
 
         verify(conversationService)
-                .saveTurn(conversationId, question, response);
+                .saveTurn(
+                        conversationId,
+                        question,
+                        response);
     }
 
     @Test
     void shouldReuseExistingConversationHistory() {
 
         List<ConversationMessageDto> history = List.of(
+
                 new ConversationMessageDto(
                         1L,
                         Role.USER,
@@ -190,6 +251,7 @@ class ChatServiceTest {
                         null,
                         Instant.now()
                 ),
+
                 new ConversationMessageDto(
                         2L,
                         Role.ASSISTANT,
@@ -205,7 +267,10 @@ class ChatServiceTest {
 
         String question = "How many units can I afford?";
 
-        when(gateway.generateResponse(question, history))
+        when(gateway.generateResponse(
+                question,
+                history,
+                savedPreferences))
                 .thenReturn("You can afford four units.");
 
         var response = chatService.chat(
@@ -216,15 +281,26 @@ class ChatServiceTest {
         assertThat(response.conversationId())
                 .isEqualTo(conversationId);
 
-        assertThat(response.status()).isEqualTo(Status.OK);
+        assertThat(response.status())
+                .isEqualTo(Status.OK);
 
-        verify(gateway).generateResponse(question, history);
+        verify(preferenceService)
+                .getPreferences(conversationId);
+
+        verify(gateway)
+                .generateResponse(
+                        question,
+                        history,
+                        savedPreferences);
 
         verify(conversationService, never())
                 .createConversation();
 
         verify(conversationService)
-                .saveTurn(conversationId, question, response);
+                .saveTurn(
+                        conversationId,
+                        question,
+                        response);
     }
 
     @Test
@@ -232,8 +308,9 @@ class ChatServiceTest {
 
         when(conversationService
                 .getRecentHistory(conversationId))
-                .thenThrow(new ConversationNotFoundException(
-                        conversationId));
+                .thenThrow(
+                        new ConversationNotFoundException(
+                                conversationId));
 
         assertThatThrownBy(() ->
                 chatService.chat(
@@ -242,7 +319,9 @@ class ChatServiceTest {
                 .isInstanceOf(
                         ConversationNotFoundException.class);
 
-        verifyNoInteractions(gateway);
+        verifyNoInteractions(
+                gateway,
+                preferenceService);
     }
 
     @Test
@@ -258,7 +337,10 @@ class ChatServiceTest {
         assertThat(response.conversationId())
                 .isEqualTo(conversationId);
 
-        verifyNoInteractions(gateway, conversationService);
+        verifyNoInteractions(
+                gateway,
+                conversationService,
+                preferenceService);
     }
 
     @Test
@@ -268,8 +350,12 @@ class ChatServiceTest {
 
         String question = "Tell me about OPP-101";
 
-        when(gateway.generateResponse(question, List.of()))
-                .thenReturn("OPP-101 has low stated risk.");
+        when(gateway.generateResponse(
+                question,
+                List.of(),
+                savedPreferences))
+                .thenReturn(
+                        "OPP-101 has low stated risk.");
 
         doThrow(new IllegalStateException(
                 "Database write failed"))
@@ -281,6 +367,7 @@ class ChatServiceTest {
 
         assertThatThrownBy(() ->
                 chatService.chat(null, question))
-                .isInstanceOf(IllegalStateException.class);
+                .isInstanceOf(
+                        IllegalStateException.class);
     }
 }

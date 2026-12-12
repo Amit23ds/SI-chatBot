@@ -9,6 +9,9 @@ import com.smartinvest.chatBot.conversation.service.ConversationService;
 
 import com.smartinvest.chatBot.guardrail.FinancialGuardrails;
 
+import com.smartinvest.chatBot.investor.dto.InvestorPreferences;
+import com.smartinvest.chatBot.investor.service.InvestorPreferenceService;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -27,17 +30,23 @@ public class ChatService {
             LoggerFactory.getLogger(ChatService.class);
 
     private final GeminiChatGateway gateway;
+
     private final FinancialGuardrails guardrails;
+
     private final ConversationService conversationService;
+
+    private final InvestorPreferenceService preferenceService;
 
     public ChatService(
             GeminiChatGateway gateway,
             FinancialGuardrails guardrails,
-            ConversationService conversationService) {
+            ConversationService conversationService,
+            InvestorPreferenceService preferenceService) {
 
         this.gateway = gateway;
         this.guardrails = guardrails;
         this.conversationService = conversationService;
+        this.preferenceService = preferenceService;
     }
 
     public ChatResponse chat(
@@ -73,10 +82,15 @@ public class ChatService {
 
         String normalizedMessage = message.strip();
 
+        InvestorPreferences preferences =
+                preferenceService.getPreferences(
+                        activeConversationId);
+
         ChatResponse response = generateGuardedResponse(
                 activeConversationId,
                 normalizedMessage,
-                history
+                history,
+                preferences
         );
 
         conversationService.saveTurn(
@@ -91,7 +105,8 @@ public class ChatService {
     private ChatResponse generateGuardedResponse(
             UUID conversationId,
             String message,
-            List<ConversationMessageDto> history) {
+            List<ConversationMessageDto> history,
+            InvestorPreferences preferences) {
 
         String modelResponse;
 
@@ -99,7 +114,8 @@ public class ChatService {
 
             modelResponse = gateway.generateResponse(
                     message,
-                    history
+                    history,
+                    preferences
             );
 
         } catch (RuntimeException exception) {
@@ -111,8 +127,8 @@ public class ChatService {
 
             return new ChatResponse(
                     "The AI assistant is temporarily unavailable. "
-                            + "Please try again later.\n\n"
-                            + FinancialGuardrails.DISCLAIMER,
+                    + "Please try again later.\n\n"
+                    + FinancialGuardrails.DISCLAIMER,
                     Status.UNAVAILABLE,
                     conversationId
             );

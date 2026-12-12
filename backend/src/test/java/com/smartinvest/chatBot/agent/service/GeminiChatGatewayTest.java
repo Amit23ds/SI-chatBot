@@ -4,6 +4,8 @@ package com.smartinvest.chatBot.agent.service;
 import com.smartinvest.chatBot.agent.dto.ChatResponse.Status;
 import com.smartinvest.chatBot.conversation.dto.ConversationMessageDto;
 import com.smartinvest.chatBot.conversation.entity.ConversationMessage.Role;
+import com.smartinvest.chatBot.investor.dto.InvestorPreferences;
+import com.smartinvest.chatBot.investor.dto.InvestorPreferences.RiskTolerance;
 
 import org.junit.jupiter.api.Test;
 
@@ -11,6 +13,7 @@ import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.messages.AssistantMessage;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
@@ -22,11 +25,17 @@ class GeminiChatGatewayTest {
     void shouldPreserveChronologicalMessagesAndRoles() {
 
         List<ConversationMessageDto> history = List.of(
-                message(1L, Role.USER,
-                        "I have 100000.", null),
+                message(
+                        1L,
+                        Role.USER,
+                        "I have 100000.",
+                        null),
 
-                message(2L, Role.ASSISTANT,
-                        "What is your risk tolerance?", Status.OK)
+                message(
+                        2L,
+                        Role.ASSISTANT,
+                        "What is your risk tolerance?",
+                        Status.OK)
         );
 
         List<Message> messages =
@@ -89,6 +98,45 @@ class GeminiChatGatewayTest {
                         "First answer",
                         "New question"
                 );
+    }
+
+    @Test
+    void shouldIncludeSavedInvestorPreferences() {
+
+        InvestorPreferences preferences =
+                new InvestorPreferences(
+                        new BigDecimal("100000"),
+                        RiskTolerance.LOW,
+                        24
+                );
+
+        String prompt =
+                GeminiChatGateway.buildSystemPrompt(
+                        preferences);
+
+        assertThat(prompt)
+                .contains("Budget: 100000")
+                .contains("Maximum risk: LOW")
+                .contains("Maximum lock-in in months: 24")
+                .contains("Never guarantee returns");
+    }
+
+    @Test
+    void shouldNotInventMissingPreferences() {
+
+        InvestorPreferences preferences =
+                new InvestorPreferences(
+                        null, null, null);
+
+        String prompt =
+                GeminiChatGateway.buildSystemPrompt(
+                        preferences);
+
+        assertThat(prompt)
+                .contains("Budget: Not specified")
+                .contains("Maximum risk: Not specified")
+                .contains(
+                        "Maximum lock-in in months: Not specified");
     }
 
     private ConversationMessageDto message(
