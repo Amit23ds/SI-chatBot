@@ -50,7 +50,7 @@ function handleKeydown(event: KeyboardEvent) {
         :value="modelValue"
         :disabled="loading"
         maxlength="4000"
-        rows="2"
+        rows="1"
         placeholder="Ask about an investment..."
         aria-label="Your investment question"
         @input="handleInput"
@@ -63,7 +63,8 @@ function handleKeydown(event: KeyboardEvent) {
         aria-label="Send message"
         :disabled="
           loading ||
-          !modelValue.trim()
+          !modelValue.trim() ||
+          modelValue.length > 4000
         "
       >
         {{ loading ? '…' : '↑' }}
@@ -71,9 +72,46 @@ function handleKeydown(event: KeyboardEvent) {
     </div>
 
     <div class="composer-meta">
-      <span>Enter to send · Shift + Enter for a new line</span>
+      <span>
+        Enter to send · Shift + Enter for a new line
+      </span>
 
       <span>{{ modelValue.length }}/4000</span>
     </div>
   </form>
 </template>
+
+<style scoped>
+.composer-field {
+  padding: 8px 10px;
+  align-items: center;
+}
+
+.composer textarea {
+  width: 100%;
+  height: 46px;
+  min-height: 46px;
+  max-height: 120px;
+  padding: 12px 8px;
+  resize: vertical;
+  overflow-y: auto;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.send-button {
+  width: 38px;
+  height: 38px;
+  font-size: 23px;
+}
+
+@media (max-width: 600px) {
+  .composer textarea {
+    font-size: 16px;
+  }
+
+  .composer-meta {
+    flex-wrap: wrap;
+  }
+}
+</style>

@@ -298,7 +298,7 @@ describe('Investor preference panel', () => {
 
     await flushPromises()
 
-    await wrapper.get('.preferences-button')
+    await wrapper.get('.preferences-button:not(.catalog-button)')
       .trigger('click')
 
     await flushPromises()

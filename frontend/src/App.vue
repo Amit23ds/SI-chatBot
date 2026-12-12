@@ -12,6 +12,7 @@ import ChatInput from '@/components/ChatInput.vue'
 import ChatMessage from '@/components/ChatMessage.vue'
 import ChatSidebar from '@/components/ChatSidebar.vue'
 import PreferencePanel from '@/components/PreferencePanel.vue'
+import InvestmentCatalog from '@/components/InvestmentCatalog.vue'
 
 import { useChat } from '@/composables/useChat'
 
@@ -33,9 +34,10 @@ const {
 const draft = ref('')
 const sidebarOpen = ref(false)
 const preferencesOpen = ref(false)
+const catalogOpen = ref(false)
 
 const interactionBusy = computed(
-  () => busy.value || preferencesOpen.value,
+  () => busy.value || preferencesOpen.value || catalogOpen.value,
 )
 
 const chatArea = ref<HTMLElement | null>(null)
@@ -71,8 +73,20 @@ onMounted(() => {
   void initialize()
 })
 
+function openCatalog() {
+  if (interactionBusy.value) return
+
+  catalogOpen.value = true
+  sidebarOpen.value = false
+}
+
+async function askFromCatalog(message: string) {
+  catalogOpen.value = false
+  await submit(message)
+}
+
 function openPreferences() {
-  if (busy.value || !conversationId.value) return
+  if (interactionBusy.value || !conversationId.value) return
 
   preferencesOpen.value = true
   sidebarOpen.value = false
@@ -146,13 +160,14 @@ watch(
     () => messages.value.length,
     loading,
     preferencesOpen,
+    catalogOpen,
   ],
   async () => {
     await nextTick()
 
     if (chatArea.value) {
       chatArea.value.scrollTop =
-        preferencesOpen.value
+        (preferencesOpen.value || catalogOpen.value)
           ? 0
           : chatArea.value.scrollHeight
     }
@@ -193,7 +208,7 @@ watch(
             aria-label="Open conversations"
             aria-controls="conversation-navigation"
             :aria-expanded="sidebarOpen"
-            :disabled="preferencesOpen"
+            :disabled="preferencesOpen || catalogOpen"
             @click="sidebarOpen = true"
           >
             ☰
@@ -214,11 +229,20 @@ watch(
 
         <div class="header-actions">
           <button
+            class="preferences-button catalog-button"
+            type="button"
+            :disabled="interactionBusy"
+            @click="openCatalog"
+          >
+            ◈ Explore
+          </button>
+          <button
             class="preferences-button"
             type="button"
             :disabled="
               busy ||
               preferencesOpen ||
+              catalogOpen ||
               !conversationId
             "
             :title="
@@ -241,8 +265,14 @@ watch(
         ref="chatArea"
         class="chat-area"
       >
+        <InvestmentCatalog
+          v-if="catalogOpen"
+          @close="catalogOpen = false"
+          @ask="askFromCatalog"
+        />
+
         <PreferencePanel
-          v-if="preferencesOpen && conversationId"
+          v-else-if="preferencesOpen && conversationId"
           :key="conversationId"
           :conversation-id="conversationId"
           @close="closePreferences"
@@ -468,6 +498,15 @@ watch(
 @media (max-width: 520px) {
   .header-actions .demo-label {
     display: none;
+  }
+}
+@media (max-width: 600px) {
+  .app-header {
+    flex-wrap: wrap;
+  }
+
+  .header-actions {
+    flex-wrap: wrap;
   }
 }
 </style>
