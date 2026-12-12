@@ -1,3 +1,4 @@
+
 spring:
   application:
     name: chatBot
@@ -16,6 +17,10 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+
+  ai:
+    model:
+      chat: none
 
 server:
   port: 8080
