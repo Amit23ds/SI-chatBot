@@ -2,27 +2,46 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
+import {
+  healthApi,
+  investmentApi,
+} from '@/api/client'
+
+import type {
+  InvestmentOpportunity,
+} from '@/types'
+
 const backendStatus = ref('Not checked')
-const checking = ref(false)
+
+const investments = ref<InvestmentOpportunity[]>([])
+
+const loading = ref(false)
+
+const error = ref('')
 
 async function checkBackend() {
-  checking.value = true
+  loading.value = true
+  error.value = ''
 
   try {
-    const response = await fetch('/actuator/health')
-
-    if (!response.ok) {
-      throw new Error('Backend unavailable')
-    }
-
-    const data = await response.json()
+    const health = await healthApi.check()
 
     backendStatus.value =
-      data.status === 'UP' ? 'Connected' : 'Unhealthy'
-  } catch {
+      health.status === 'UP'
+        ? 'Connected'
+        : 'Unhealthy'
+
+    investments.value = await investmentApi.list()
+  } catch (exception) {
     backendStatus.value = 'Disconnected'
+    investments.value = []
+
+    error.value =
+      exception instanceof Error
+        ? exception.message
+        : 'An unexpected error occurred.'
   } finally {
-    checking.value = false
+    loading.value = false
   }
 }
 </script>
@@ -40,9 +59,48 @@ async function checkBackend() {
       <strong>{{ backendStatus }}</strong>
     </div>
 
-    <button :disabled="checking" @click="checkBackend">
-      {{ checking ? 'Checking...' : 'Check backend connection' }}
+    <button
+      :disabled="loading"
+      @click="checkBackend"
+    >
+      {{ loading ? 'Connecting...' : 'Connect to backend' }}
     </button>
+
+    <p v-if="error" style="color: #fca5a5">
+      {{ error }}
+    </p>
+
+    <section v-if="investments.length">
+      <h2>Available investment opportunities</h2>
+
+      <article
+        v-for="investment in investments"
+        :key="investment.id"
+        class="connection"
+      >
+        <strong>{{ investment.name }}</strong>
+
+        <p>{{ investment.id }}</p>
+
+        <p>
+          Unit price:
+          {{ investment.unitPrice.toLocaleString('en-IN') }}
+        </p>
+
+        <p>Stated risk: {{ investment.risk }}</p>
+
+        <p>
+          Expected returns:
+          {{ investment.expectedReturnPercent }}%
+        </p>
+
+        <p>
+          Lock-in: {{ investment.lockInMonths }} months
+        </p>
+
+        <p>{{ investment.exit }}</p>
+      </article>
+    </section>
 
     <footer>
 
