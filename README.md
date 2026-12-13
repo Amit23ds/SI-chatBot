@@ -621,5 +621,8 @@ See the [security review](docs/security/README.md) for advisory IDs, remediation
 | User experience | Streaming responses, accessibility review and broader browser/end-to-end testing |
 
 ---
+## AI usage disclosure
 
+See the [AI Usage Disclosure](AI_USAGE.md) for how AI assisted
+development, a genuine AI-generated mistake and its correction.
 Built for the SmartInvest internship assignment by Amit Kumar Yadav.
