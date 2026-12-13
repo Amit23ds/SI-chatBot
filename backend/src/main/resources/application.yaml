@@ -22,5 +22,27 @@ spring:
     model:
       chat: none
 
+  web:
+    error:
+      include-message: never
+      include-stacktrace: never
+      include-binding-errors: never
+      include-exception: false
+
 server:
   port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+    jmx:
+      exposure:
+        exclude: "*"
+
+  endpoint:
+    health:
+      show-details: never
+      show-components: never
