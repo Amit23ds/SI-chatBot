@@ -25,3 +25,6 @@ dist/
 
 # Database
 postgres-data/
+
+# Generated frontend test reports
+/frontend/test-results/
