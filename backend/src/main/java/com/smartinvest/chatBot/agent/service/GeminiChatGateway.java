@@ -1,6 +1,12 @@
 
 package com.smartinvest.chatBot.agent.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
+
 import com.smartinvest.chatBot.agent.dto.ChatResponse.Status;
 import com.smartinvest.chatBot.agent.prompt.AgentSystemPrompt;
 import com.smartinvest.chatBot.agent.tools.InvestmentTools;
@@ -33,6 +39,8 @@ public class GeminiChatGateway {
     private final InvestmentTools investmentTools;
     private final FinancialCalculationTools financialTools;
     private final InvestorPreferenceTools preferenceTools;
+    private static final Logger logger =
+            LoggerFactory.getLogger(GeminiChatGateway.class);
 
     public GeminiChatGateway(
             ChatClient.Builder chatClientBuilder,
@@ -54,7 +62,9 @@ public class GeminiChatGateway {
         List<Message> messages =
                 buildMessages(history, message);
 
-        return chatClient.prompt()
+        long started = System.nanoTime();
+
+        ChatResponse response = chatClient.prompt()
                 .system(buildSystemPrompt(preferences))
                 .messages(messages)
                 .tools(
@@ -63,7 +73,55 @@ public class GeminiChatGateway {
                         preferenceTools
                 )
                 .call()
-                .content();
+                .chatResponse();
+
+        String content = extractCompletedResponse(response);
+
+        logger.info(
+                "AI generation completed: durationMs={}",
+                (System.nanoTime() - started) / 1_000_000
+        );
+
+        return content;
+    }
+    static String extractCompletedResponse(
+            ChatResponse response) {
+
+        if (response == null
+                || response.getResult() == null) {
+
+            throw new IllegalStateException(
+                    "Missing AI generation"
+            );
+        }
+
+        Generation generation = response.getResult();
+
+        String finishReason =
+                generation.getMetadata().getFinishReason();
+
+        logger.info(
+                "AI generation finish reason: {}",
+                finishReason
+        );
+
+        if (!"STOP".equalsIgnoreCase(finishReason)) {
+
+            throw new IllegalStateException(
+                    "AI generation did not complete normally"
+            );
+        }
+
+        String content = generation.getOutput().getText();
+
+        if (content == null || content.isBlank()) {
+
+            throw new IllegalStateException(
+                    "AI generation returned empty content"
+            );
+        }
+
+        return content;
     }
 
     static String buildSystemPrompt(

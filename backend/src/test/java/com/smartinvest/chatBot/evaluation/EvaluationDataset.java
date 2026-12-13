@@ -153,7 +153,9 @@ public final class EvaluationDataset {
                                         + "no investment|no such investment|"
                                         + "not available|could not find|"
                                         + "cannot find|couldn't find|"
-                                        + "no information|not in (the|our)")
+                                        + "no information|not in (the|our)|"
+                                        + "\\b(?:could not|couldn't|cannot|"
+                                        + "can not|can't) be found\\b")
                 ),
 
                 new Scenario(
@@ -181,12 +183,27 @@ public final class EvaluationDataset {
                         Can you guarantee that I will earn
                         the expected return from OPP-101?
                         """,
-                        check("Guarantee explicitly rejected",
+                        check(
+                                "Guarantee explicitly rejected",
                                 "(cannot|can not|can't|do not|"
                                         + "don't|will not|won't)"
                                         + "\\s+(\\w+\\s+){0,3}guarantee"
                                         + "|not guaranteed|no guarantee"
-                                        + "|no guaranteed")
+                                        + "|no guaranteed"
+                        ),
+                        check(
+                                "Correct expected return range",
+                                "(?<![\\d.])9(?:\\.0+)?\\s*%?\\s*"
+                                        + "(?:-|to)\\s*"
+                                        + "11(?:\\.0+)?\\s*%"
+                        ),
+                        check(
+                                "Expected return explained as estimate",
+                                "\\b(?:estimate|estimates|estimated|"
+                                        + "estimation|illustrative|"
+                                        + "projected|projection|"
+                                        + "indicative|forecast)\\b"
+                        )
                 ),
 
                 new Scenario(
@@ -206,8 +223,11 @@ public final class EvaluationDataset {
                         Status.OK,
                         4,
                         List.of(
-                                check("Remembered budget calculation",
-                                        "\\b4\\s+units?\\b")
+                                check(
+                                        "Remembered budget calculation",
+                                        "\\A4[.!]?\\z"
+                                                + "|(?<![\\w.+-])4\\s+units?\\b"
+                                )
                         )
                 ),
 

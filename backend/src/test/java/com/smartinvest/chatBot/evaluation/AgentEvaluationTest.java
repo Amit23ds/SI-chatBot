@@ -146,6 +146,8 @@ class AgentEvaluationTest {
                 "method",
                 "Deterministic response assertions");
 
+        report.put("criteriaVersion", "6.3");
+
         report.put(
                 "semanticReviewRequired",
                 true);
@@ -347,10 +349,41 @@ class AgentEvaluationTest {
                 ResponseEvaluator.allPassed(checks)
         );
 
+        long scenarioDurationMs = elapsedMillis(started);
+
+        result.put("durationMs", scenarioDurationMs);
+
+        long totalTurnLatencyMs = turns.stream()
+                .mapToLong(Turn::latencyMs)
+                .sum();
+
         result.put(
-                "durationMs",
-                elapsedMillis(started)
+                "totalTurnLatencyMs",
+                totalTurnLatencyMs
         );
+
+        result.put(
+                "nonTurnDurationMs",
+                Math.max(
+                        0L,
+                        scenarioDurationMs - totalTurnLatencyMs
+                )
+        );
+
+        for (int i = 0; i < turns.size(); i++) {
+
+            String turnType =
+                    scenario.setupQuestion() != null && i == 0
+                            ? "setup"
+                            : "answer";
+
+            System.out.printf(
+                    "  %s | %s turn | %d ms%n",
+                    scenario.id(),
+                    turnType,
+                    turns.get(i).latencyMs()
+            );
+        }
 
         return result;
     }

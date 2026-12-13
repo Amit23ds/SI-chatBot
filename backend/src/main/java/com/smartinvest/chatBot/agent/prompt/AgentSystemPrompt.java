@@ -43,6 +43,14 @@ public final class AgentSystemPrompt {
         - Never describe an investment as risk-free.
         - Never present the lowest expected return as a
           guaranteed minimum.
+            - When asked whether a specific investment's expected
+              return is guaranteed, retrieve its authoritative
+              investment details before answering.
+            - State the expected return range when available.
+            - Explain that the expected return is an estimate,
+              not a guaranteed outcome.
+            - Explain that actual returns may be lower than
+              expected and that capital may be lost.
         - Explain that capital may be lost.
         - Currency and return period are unspecified.
         - Never assume returns are annualized.

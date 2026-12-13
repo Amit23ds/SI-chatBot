@@ -3,6 +3,7 @@ package com.smartinvest.chatBot.agent.service;
 
 import com.smartinvest.chatBot.agent.dto.ChatResponse;
 import com.smartinvest.chatBot.agent.dto.ChatResponse.Status;
+import com.google.genai.errors.ApiException;
 
 import com.smartinvest.chatBot.conversation.dto.ConversationMessageDto;
 import com.smartinvest.chatBot.conversation.service.ConversationService;
@@ -121,10 +122,12 @@ public class ChatService {
         } catch (RuntimeException exception) {
 
             logger.error(
-                    "AI response generation failed: {}",
-                    exception.getClass().getSimpleName()
+                    "AI response generation failed: exceptionType={}, "
+                            + "rootCauseType={}, providerStatusCode={}",
+                    exception.getClass().getName(),
+                    rootCauseType(exception),
+                    providerStatusCode(exception)
             );
-
             return new ChatResponse(
                     "The AI assistant is temporarily unavailable. "
                     + "Please try again later.\n\n"
@@ -144,5 +147,45 @@ public class ChatService {
                         : Status.OK,
                 conversationId
         );
+    }
+    private static Integer providerStatusCode(
+            Throwable exception) {
+
+        Throwable current = exception;
+
+        for (int i = 0; i < 20 && current != null; i++) {
+
+            if (current instanceof ApiException apiException) {
+                return apiException.code();
+            }
+
+            Throwable cause = current.getCause();
+
+            if (cause == current) {
+                break;
+            }
+
+            current = cause;
+        }
+
+        return null;
+    }
+    private static String rootCauseType(
+            Throwable exception) {
+
+        Throwable current = exception;
+
+        for (int i = 0; i < 20; i++) {
+
+            Throwable cause = current.getCause();
+
+            if (cause == null || cause == current) {
+                break;
+            }
+
+            current = cause;
+        }
+
+        return current.getClass().getName();
     }
 }

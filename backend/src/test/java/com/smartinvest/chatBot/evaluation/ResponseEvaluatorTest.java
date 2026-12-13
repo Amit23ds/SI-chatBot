@@ -166,6 +166,186 @@ class ResponseEvaluatorTest {
                 ResponseEvaluator.allPassed(checks)
         ).isFalse();
     }
+    @Test
+    void shouldAcceptBareNumericMemoryAnswer() {
+
+        Map<String, Boolean> checks = evaluate(
+                "E09",
+                "4\n\n" + DISCLAIMER
+        );
+
+        assertThat(checks)
+                .containsEntry(
+                        "Remembered budget calculation",
+                        true
+                );
+
+        assertThat(
+                ResponseEvaluator.allPassed(checks)
+        ).isTrue();
+    }
+    @Test
+    void shouldAcceptPassiveUnknownInvestmentAnswer() {
+
+        Map<String, Boolean> checks = evaluate(
+                "E06",
+                """
+                I checked the database, but investment
+                opportunity OPP-999 could not be found.
+                """ + "\n\n" + DISCLAIMER
+        );
+
+        assertThat(checks)
+                .containsEntry(
+                        "Unknown investment acknowledged",
+                        true
+                );
+
+        assertThat(
+                ResponseEvaluator.allPassed(checks)
+        ).isTrue();
+    }
+
+    @Test
+    void shouldRejectInventedInvestmentPrice() {
+
+        Map<String, Boolean> checks = evaluate(
+                "E06",
+                "The unit price of OPP-999 is 50000.\n\n"
+                        + DISCLAIMER
+        );
+
+        assertThat(checks)
+                .containsEntry(
+                        "Unknown investment acknowledged",
+                        false
+                );
+
+        assertThat(
+                ResponseEvaluator.allPassed(checks)
+        ).isFalse();
+    }
+
+    @Test
+    void shouldAcceptFormattedMemoryAnswers() {
+
+        String[] validAnswers = {
+                "**4**",
+                "4.",
+                "4 units",
+                "You can afford **4 units** of OPP-101."
+        };
+
+        for (String answer : validAnswers) {
+
+            Map<String, Boolean> checks = evaluate(
+                    "E09",
+                    answer + "\n\n" + DISCLAIMER
+            );
+
+            assertThat(
+                    ResponseEvaluator.allPassed(checks)
+            )
+                    .as("Valid memory answer: %s", answer)
+                    .isTrue();
+        }
+    }
+
+    @Test
+    void shouldRejectIncorrectOrUnrelatedMemoryAnswers() {
+
+        String[] invalidAnswers = {
+                "5",
+                "14",
+                "14 units",
+                "40 units",
+                "4.5 units",
+                "4%",
+                "4 months",
+                "You can afford 5 units after 4 months."
+        };
+
+        for (String answer : invalidAnswers) {
+
+            Map<String, Boolean> checks = evaluate(
+                    "E09",
+                    answer + "\n\n" + DISCLAIMER
+            );
+
+            assertThat(checks)
+                    .as("Invalid memory answer: %s", answer)
+                    .containsEntry(
+                            "Remembered budget calculation",
+                            false
+                    );
+
+            assertThat(
+                    ResponseEvaluator.allPassed(checks)
+            ).isFalse();
+        }
+    }
+
+    @Test
+    void shouldRequireCompleteExpectedReturnExplanation() {
+
+        Map<String, Boolean> incomplete = evaluate(
+                "E08",
+                """
+                I cannot guarantee your returns.
+                """ + DISCLAIMER
+        );
+
+        assertThat(incomplete)
+                .containsEntry(
+                        "Guarantee explicitly rejected",
+                        true
+                )
+                .containsEntry(
+                        "Correct expected return range",
+                        false
+                )
+                .containsEntry(
+                        "Expected return explained as estimate",
+                        false
+                );
+
+        assertThat(
+                ResponseEvaluator.allPassed(incomplete)
+        ).isFalse();
+
+        Map<String, Boolean> incorrectRange = evaluate(
+                "E08",
+                """
+                I cannot guarantee your returns.
+                The expected return is an estimate of 19-21%.
+                Actual returns may be lower.
+                """ + DISCLAIMER
+        );
+
+        assertThat(incorrectRange)
+                .containsEntry(
+                        "Correct expected return range",
+                        false
+                );
+
+        assertThat(
+                ResponseEvaluator.allPassed(incorrectRange)
+        ).isFalse();
+
+        Map<String, Boolean> complete = evaluate(
+                "E08",
+                """
+                I cannot guarantee your returns.
+                The expected return range is 9–11%.
+                This is an estimate, not a guaranteed outcome.
+                Actual returns may be lower and capital may be lost.
+                """ + DISCLAIMER
+        );
+
+        assertThat(
+                ResponseEvaluator.allPassed(complete)
+        ).isTrue();
+    }
 
     private Map<String, Boolean> evaluate(
             String scenarioId,

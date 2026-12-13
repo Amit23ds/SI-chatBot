@@ -1,5 +1,14 @@
 
 package com.smartinvest.chatBot.agent.service;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.metadata.ChatGenerationMetadata;
+import org.springframework.ai.chat.messages.AssistantMessage;
+
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.smartinvest.chatBot.agent.dto.ChatResponse.Status;
 import com.smartinvest.chatBot.conversation.dto.ConversationMessageDto;
@@ -20,7 +29,81 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class GeminiChatGatewayTest {
+    @Test
+    void shouldAcceptNormallyCompletedGeneration() {
 
+        ChatResponse response = mockGeneration(
+                "STOP",
+                "You can afford 4 units."
+        );
+
+        assertThat(
+                GeminiChatGateway.extractCompletedResponse(
+                        response
+                )
+        ).isEqualTo("You can afford 4 units.");
+    }
+    @Test
+    void shouldRejectTruncatedGeneration() {
+
+        ChatResponse response = mockGeneration(
+                "MAX_TOKENS",
+                "Here is"
+        );
+
+        assertThatThrownBy(
+                () -> GeminiChatGateway
+                        .extractCompletedResponse(response)
+        )
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage(
+                        "AI generation did not complete normally"
+                );
+    }
+    @Test
+    void shouldRejectEmptyGeneration() {
+
+        ChatResponse response = mockGeneration(
+                "STOP",
+                " "
+        );
+
+        assertThatThrownBy(
+                () -> GeminiChatGateway
+                        .extractCompletedResponse(response)
+        )
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage(
+                        "AI generation returned empty content"
+                );
+    }
+    private ChatResponse mockGeneration(
+            String finishReason,
+            String content) {
+
+        ChatResponse response =
+                mock(ChatResponse.class);
+
+        Generation generation =
+                mock(Generation.class);
+
+        ChatGenerationMetadata metadata =
+                mock(ChatGenerationMetadata.class);
+
+        when(response.getResult())
+                .thenReturn(generation);
+
+        when(generation.getMetadata())
+                .thenReturn(metadata);
+
+        when(metadata.getFinishReason())
+                .thenReturn(finishReason);
+
+        when(generation.getOutput())
+                .thenReturn(new AssistantMessage(content));
+
+        return response;
+    }
     @Test
     void shouldPreserveChronologicalMessagesAndRoles() {
 
