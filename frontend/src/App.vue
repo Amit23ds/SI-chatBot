@@ -366,12 +366,12 @@ watch(
           role="alert"
         >
           {{ error }}
-          Check the conversation before retrying.
+          Your request may not have completed.
         </div>
 
         <ChatInput
           v-model="draft"
-          :loading="interactionBusy"
+          :loading="loading"
           @send="submit()"
         />
 
